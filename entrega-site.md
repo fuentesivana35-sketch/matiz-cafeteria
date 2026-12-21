@@ -1,8 +1,8 @@
 # Entrega · MATIZ (sitio de demostración)
 
-- **Repositorio:** https://github.com/fuentesivana35-sketch/matiz-cafeteria (privado)
+- **Repositorio:** https://github.com/fuentesivana35-sketch/matiz-cafeteria (público)
 - **Rama:** main · **Commit publicado:** 727976a
-- **Ambiente:** solo código en GitHub. **No está desplegado**: no hay URL pública, hosting ni dominio.
+- **Ambiente:** solo código en GitHub (repositorio público). **No está desplegado**: no hay URL pública, hosting ni dominio.
 - **Tipo de sitio:** estático (HTML, CSS, JS). No hay build ni variables de entorno ni secretos.
 
 ## Verificado
@@ -21,4 +21,4 @@ Editar `config.js`, `menu.js`, `index.html`, `estilo.css`; commit y push a `main
 `git log --oneline` para ver los commits y `git revert <commit>` para deshacer uno sin perder historial.
 
 ## Si se publica después
-Vercel, Netlify o GitHub Pages sirven la carpeta raíz tal cual (sin comando de build). GitHub Pages en repos privados requiere un plan de pago; la alternativa es hacer el repo público: `gh repo edit fuentesivana35-sketch/matiz-cafeteria --visibility public --accept-visibility-change-consequences`.
+Vercel, Netlify o GitHub Pages sirven la carpeta raíz tal cual (sin comando de build). Como el repositorio es público, GitHub Pages está disponible sin costo (Settings → Pages → rama main, carpeta raíz).
