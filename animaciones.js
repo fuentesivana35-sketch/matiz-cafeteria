@@ -23,6 +23,24 @@
   const moneda = (window.SITE || {}).moeda || "$";
   const precio = (n) => moneda + Number(n).toLocaleString("es-MX");
 
+  // secuencia de cuadros de un video: se descarga cuando "el" está por verse
+  const secuencia = (el, carpeta, total = 96) => {
+    const cuadros = new Array(total);
+    new IntersectionObserver(([e], o) => {
+      if (!e.isIntersecting) return; o.disconnect();
+      // primero uno de cada 12 (ya se ve el movimiento completo) y luego los intermedios
+      for (const paso of [12, 4, 2, 1]) for (let i = 0; i < total; i += paso)
+        if (!cuadros[i]) cuadros[i] = imagen(`assets/anim/${carpeta}/f_${String(i + 1).padStart(3, "0")}.webp`);
+    }, { rootMargin: "150% 0px" }).observe(el);
+    const listo = (i) => cuadros[i] && lista(cuadros[i]);
+    // el cuadro pedido o, mientras carga, el más cercano
+    return (k) => {
+      const n = Math.round(limitar(k) * (total - 1));
+      for (let d = 0; d < total; d++) { if (listo(n - d)) return cuadros[n - d]; if (listo(n + d)) return cuadros[n + d]; }
+      return null;
+    };
+  };
+
   // dibuja cada cuadro solo mientras "el" está en pantalla
   const alVer = (el, fn) => {
     let visible = false, cuadro = 0, roto = false;
@@ -53,149 +71,13 @@
     if (!destino) return;
     const FONDO = color("--fundo-2", "#EADCC3");
 
-    // superficie ondulada: rellena desde "nivel" hasta "fondo"
-    const ola = (ctx, nivel, fondo, amp, t, fase, x0 = 260, x1 = 764) => {
-      ctx.beginPath(); ctx.moveTo(x0, fondo);
-      for (let i = 0; i <= 40; i++) ctx.lineTo(mezcla(x0, x1, i / 40), nivel + Math.sin(i * .42 + t * 3 + fase) * amp + Math.sin(i * .19 - t * 2 + fase) * amp * .6);
-      ctx.lineTo(x1, fondo); ctx.closePath(); ctx.fill();
-    };
-    const chorro = (ctx, col, hasta, k, t) => {
-      if (k <= 0 || k >= 1) return;
-      ctx.strokeStyle = rgb(col); ctx.lineCap = "round"; ctx.lineWidth = 30 * Math.sin(Math.PI * k) + 4;
-      ctx.beginPath(); ctx.moveTo(532, -700);
-      ctx.bezierCurveTo(532 + Math.sin(t * 5) * 8, 0, 512 - Math.sin(t * 4) * 10, 200, 512, hasta); ctx.stroke();
-    };
-    const mancha = (ctx, x, y, r, col, a) => {
-      const g = ctx.createRadialGradient(x, y, 0, x, y, r);
-      g.addColorStop(0, rgb(col, a)); g.addColorStop(1, rgb(col, 0));
-      ctx.fillStyle = g; ctx.fillRect(x - r, y - r, r * 2, r * 2);
-    };
-    const hielo = (ctx, x, y, lado, giro) => {
-      ctx.save(); ctx.translate(x, y); ctx.rotate(giro);
-      ctx.fillStyle = "rgba(255,255,255,.34)"; ctx.strokeStyle = "rgba(255,255,255,.8)"; ctx.lineWidth = 4;
-      ctx.beginPath(); ctx.roundRect(-lado / 2, -lado / 2, lado, lado, lado * .22); ctx.fill(); ctx.stroke(); ctx.restore();
-    };
-    const vaso = (V) => {
-      const media = (y) => mezcla(V.rb, V.rf, tramo(y, V.boca, V.base));
-      const contorno = (ctx) => {
-        ctx.beginPath(); ctx.moveTo(512 - V.rb, V.boca); ctx.lineTo(512 - V.rf, V.base);
-        ctx.quadraticCurveTo(512, V.base + 34, 512 + V.rf, V.base); ctx.lineTo(512 + V.rb, V.boca);
-      };
-      const vidrio = (ctx) => {
-        ctx.lineWidth = 5; ctx.strokeStyle = "rgba(51,35,30,.35)"; contorno(ctx); ctx.stroke();
-        ctx.beginPath(); ctx.ellipse(512, V.boca, V.rb, 30, 0, 0, 7); ctx.stroke();
-        ctx.lineWidth = 12; ctx.strokeStyle = "rgba(255,255,255,.6)"; ctx.lineCap = "round";
-        const y0 = V.boca + 60, y1 = V.base - 75;
-        ctx.beginPath(); ctx.moveTo(512 - media(y0) + 26, y0); ctx.lineTo(512 - media(y1) + 24, y1); ctx.stroke();
-      };
-      return { contorno, vidrio };
-    };
-    const oleaje = (k) => 3 + 14 * Math.sin(Math.PI * limitar(k));
-
-    /* Orange Cloud: naranja, hielo, espresso y espuma */
-    const NARANJA = [242, 160, 12], CAFE = [62, 30, 12], ESPUMA = [250, 241, 222];
-    const orange = (ctx, p, t) => {
-      const V = { boca: 297, base: 838, rb: 193, rf: 148 }, v = vaso(V);
-      const a = suave(tramo(p, .05, .24)), h = tramo(p, .22, .38), b = suave(tramo(p, .36, .53)), c = suave(tramo(p, .54, .68));
-      const nJugo = mezcla(V.base + 24, 500, a), nCafe = mezcla(nJugo, 372, b), nEsp = mezcla(nCafe, 312, c);
-      ctx.save(); v.contorno(ctx); ctx.clip();
-      if (c > 0) { ctx.fillStyle = rgb(ESPUMA); ola(ctx, nEsp, nCafe + 26, oleaje(c), t, 2); }
-      if (b > 0) {
-        ctx.fillStyle = rgb(CAFE); ola(ctx, nCafe, nJugo + 26, oleaje(b), t, 4);
-        for (let i = 0; i < 6; i++) mancha(ctx, 372 + i * 56 + Math.sin(t + i) * 12, nJugo + b * (18 + (i % 3) * 30), 24 + b * 34, CAFE, .8 * b);
-      }
-      if (a > 0) {
-        const g = ctx.createLinearGradient(0, nJugo, 0, V.base);
-        g.addColorStop(0, rgb(NARANJA)); g.addColorStop(1, rgb([228, 132, 0]));
-        ctx.fillStyle = g;
-        if (b > 0) ctx.globalAlpha = .92;
-        ola(ctx, nJugo, 900, oleaje(a) * (1 - b * .6), t, 0); ctx.globalAlpha = 1;
-      }
-      [[430, 610, 108, -.3], [585, 540, 116, .45], [500, 725, 98, .15]].forEach(([x, y, l, g], i) => {
-        const k = suave(tramo(h, i * .2, .6 + i * .2));
-        if (k > 0) hielo(ctx, x, mezcla(-120, y + Math.sin(t * 2 + i) * 4, k), l, g * k);
-      });
-      ctx.restore();
-      chorro(ctx, NARANJA, nJugo, tramo(p, .04, .25), t);
-      chorro(ctx, CAFE, nCafe, tramo(p, .35, .54), t);
-      if (c > 0) { // nube de espuma sobre el borde
-        ctx.fillStyle = rgb(ESPUMA);
-        [[440, 300, 62], [520, 272, 78], [600, 300, 60]].forEach(([x, y, r]) => { ctx.beginPath(); ctx.ellipse(x, y + (1 - c) * 40, r * c, r * .62 * c, 0, 0, 7); ctx.fill(); });
-      }
-      v.vidrio(ctx);
-    };
-
-    /* Matiz Latte: espresso, leche que dibuja el arte latte, vainilla y canela */
-    const latte = (ctx, p, t) => {
-      const cx = 509, cy = 432, rx = 172, ry = 80;
-      const a = suave(tramo(p, .05, .22)), b = suave(tramo(p, .24, .50)), c = tramo(p, .50, .60), d = tramo(p, .58, .70);
-      ctx.fillStyle = "#C76C4A"; ctx.beginPath(); ctx.ellipse(512, 630, 280, 112, 0, 0, 7); ctx.fill(); // plato
-      const cuerpo = () => { ctx.beginPath(); ctx.moveTo(cx - rx, cy); ctx.bezierCurveTo(cx - rx + 8, 640, cx - 90, 668, cx, 668); ctx.bezierCurveTo(cx + 90, 668, cx + rx - 8, 640, cx + rx, cy); };
-      ctx.strokeStyle = "#F4EADA"; ctx.lineWidth = 34; ctx.beginPath(); ctx.ellipse(690, 500, 52, 58, 0, -1.7, 1.7); ctx.stroke(); // asa
-      ctx.fillStyle = "#F4EADA"; cuerpo(); ctx.fill();
-      ctx.strokeStyle = "rgba(51,35,30,.3)"; ctx.lineWidth = 4; cuerpo(); ctx.stroke();
-      ctx.fillStyle = "#D9CBB4"; ctx.beginPath(); ctx.ellipse(cx, cy, rx, ry, 0, 0, 7); ctx.fill();
-      ctx.save(); ctx.beginPath(); ctx.ellipse(cx, cy, rx - 12, ry - 9, 0, 0, 7); ctx.clip();
-      if (a > 0) { // el nivel sube dentro de la taza
-        ctx.fillStyle = tono([66, 32, 14], [190, 122, 58], b);
-        ctx.beginPath(); ctx.ellipse(cx, mezcla(cy + 110, cy + 3, a), (rx - 12) * mezcla(.55, 1, a), (ry - 9) * mezcla(.55, 1, a), 0, 0, 7); ctx.fill();
-      }
-      // roseta: se dibuja hoja por hoja
-      ctx.strokeStyle = "#FBF3E2"; ctx.lineCap = "round";
-      for (let i = 0; i < 7; i++) {
-        const k = suave(tramo(b, i / 9, i / 9 + .3)); if (!k) continue;
-        const y = cy + 44 - i * 15, ancho = (78 - i * 8) * k;
-        ctx.lineWidth = 11 - i * .7; ctx.beginPath(); ctx.moveTo(cx - ancho, y - 14 * k); ctx.quadraticCurveTo(cx, y + 18, cx + ancho, y - 14 * k); ctx.stroke();
-      }
-      if (b > .75) { ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(cx, cy + 62); ctx.lineTo(cx, mezcla(cy + 62, cy - 62, tramo(b, .75, 1))); ctx.stroke(); }
-      for (let i = 0; i < 90; i++) { // canela espolvoreada
-        const k = tramo(d, azar(i) * .6, azar(i) * .6 + .4); if (!k) continue;
-        ctx.fillStyle = "rgba(122,62,22,.85)"; const x = cx + 30 + (azar(i + 3) - .3) * 150, y = cy + (azar(i + 7) - .5) * 100;
-        ctx.beginPath(); ctx.arc(x, mezcla(y - 260, y, k), 2 + azar(i + 11) * 3, 0, 7); ctx.fill();
-      }
-      ctx.restore();
-      chorro(ctx, [66, 32, 14], cy + 20, tramo(p, .04, .23), t);
-      chorro(ctx, [251, 243, 226], cy, tramo(p, .23, .49), t);
-      if (c > 0) { // la vaina de vainilla cae al plato
-        const k = suave(c);
-        ctx.save(); ctx.translate(mezcla(200, 345, k), mezcla(150, 625, k)); ctx.rotate(mezcla(-1.6, .92, k));
-        ctx.strokeStyle = "#2E1B12"; ctx.lineWidth = 15; ctx.lineCap = "round"; ctx.beginPath(); ctx.moveTo(-140, 0); ctx.quadraticCurveTo(0, 18, 140, -4); ctx.stroke(); ctx.restore();
-      }
-    };
-
-    /* Berry Matcha: frutos rojos, leche y matcha que se tiñen entre sí */
-    const FRUTA = [200, 36, 62], LECHE = [247, 240, 224], MATCHA = [128, 168, 52], MENTA = [198, 214, 132];
-    const berry = (ctx, p, t) => {
-      const V = { boca: 312, base: 812, rb: 168, rf: 126 }, v = vaso(V);
-      const a = suave(tramo(p, .05, .26)), b = suave(tramo(p, .27, .47)), c = suave(tramo(p, .48, .68));
-      const nFruta = mezcla(V.base + 24, 632, a), nLeche = mezcla(nFruta, 480, b), nMatcha = mezcla(nLeche, 346, c);
-      ctx.save(); v.contorno(ctx); ctx.clip();
-      if (c > 0) { ctx.fillStyle = tono(LECHE, MATCHA, c); ola(ctx, nMatcha, nFruta + 30, oleaje(c), t, 2); }
-      if (b > 0) {
-        const g = ctx.createLinearGradient(0, nLeche, 0, nFruta);
-        g.addColorStop(0, tono(LECHE, MENTA, c)); g.addColorStop(.6, tono(LECHE, MENTA, c));
-        g.addColorStop(1, tono(LECHE, [222, 112, 120], suave(tramo(p, .34, .54))));
-        ctx.fillStyle = g; ola(ctx, nLeche, nFruta + 30, oleaje(b), t, 4);
-      }
-      for (let i = 0; i < 6 && c > 0; i++) mancha(ctx, 400 + i * 45 + Math.sin(t + i * 2) * 14, nLeche + c * (50 + (i % 3) * 45), 30 + c * 40, MATCHA, .75 * Math.sin(Math.PI * Math.min(.85, c)));
-      if (a > 0) {
-        const g = ctx.createLinearGradient(0, nFruta, 0, V.base);
-        g.addColorStop(0, rgb(FRUTA)); g.addColorStop(1, rgb([150, 20, 46]));
-        ctx.fillStyle = g; ola(ctx, nFruta, 870, oleaje(a) * (1 - b * .5), t, 0);
-        for (let i = 0; i < 5 && b > 0; i++) mancha(ctx, 405 + i * 54, nFruta - b * (10 + (i % 3) * 22), 26 + b * 26, FRUTA, .6 * b);
-      }
-      ctx.restore();
-      chorro(ctx, FRUTA, nFruta, tramo(p, .04, .27), t);
-      chorro(ctx, LECHE, nLeche, tramo(p, .26, .48), t);
-      chorro(ctx, MATCHA, nMatcha, tramo(p, .47, .69), t);
-      v.vidrio(ctx);
-    };
+    const NARANJA = [242, 160, 12], ESPUMA = [250, 241, 222], FRUTA = [200, 36, 62], MATCHA = [128, 168, 52], MENTA = [198, 214, 132];
 
     [
-      ["orange-cloud", orange, [NARANJA, ESPUMA, [132, 70, 20]]],
-      ["matiz-latte", latte, [[150, 82, 34], [240, 226, 200], [190, 122, 58]]],
-      ["berry-matcha", berry, [FRUTA, MENTA, MATCHA]],
-    ].forEach(([id, dibujar, olas]) => {
+      ["orange-cloud", [NARANJA, ESPUMA, [132, 70, 20]]],
+      ["matiz-latte", [[150, 82, 34], [240, 226, 200], [190, 122, 58]]],
+      ["berry-matcha", [FRUTA, MENTA, MATCHA]],
+    ].forEach(([id, olas]) => {
       const bebida = porId.get(id); if (!bebida) return;
       const caja = document.createElement("div");
       caja.className = "vertido"; caja.dataset.quitable = "1"; caja.dataset.id = id; caja.setAttribute("aria-hidden", "true");
@@ -206,6 +88,7 @@
       destino.before(caja);
       const foto = imagen(bebida.foto);
       foto.onerror = () => caja.remove();
+      const video = secuencia(caja, id);
       let actual = 0;
       alVer(caja, (t) => {
         const meta = limitar(-caja.getBoundingClientRect().top / (caja.offsetHeight - lienzo.clientHeight || 1));
@@ -214,7 +97,8 @@
         ctx.fillStyle = FONDO; ctx.fillRect(0, 0, W, H);
         const lado = Math.min(W * 1.5, H * .98), real = suave(tramo(p, .70, .79));
         ctx.save(); ctx.translate((W - lado) / 2, (H - lado) / 2); ctx.scale(lado / 1024, lado / 1024);
-        if (real < 1 && p < .93) { ctx.globalAlpha = 1 - real; dibujar(ctx, p, t); }
+        const cuadro = video(tramo(p, .03, .74));
+        if (real < 1 && p < .93 && cuadro) { ctx.globalAlpha = 1 - real; ctx.globalCompositeOperation = "multiply"; ctx.drawImage(cuadro, 0, 0, 1024, 1024); ctx.globalCompositeOperation = "source-over"; }
         if (real > 0 && p < .93 && lista(foto)) { ctx.globalAlpha = real; ctx.globalCompositeOperation = "multiply"; ctx.drawImage(foto, 0, 0, 1024, 1024); }
         ctx.restore();
         // el líquido rebasa, tiñe la pantalla y sigue de largo para abrir lo siguiente
@@ -245,124 +129,55 @@
     const lienzo = $("canvas", caja), v = lienzoDe(lienzo);
     if (!v.ctx) return;
     cine.after(caja); document.documentElement.classList.add("con-travesia");
-    const taza = imagen("assets/img/sobre.webp"), CREMA = color("--crema", "#F3E9D8");
+    const vertical = matchMedia("(max-aspect-ratio: 3/4)").matches;
+    const video = secuencia(caja, vertical ? "portada-cel" : "portada"), CREMA = color("--crema", "#F3E9D8"), taza = imagen("assets/img/sobre.webp");
     let actual = 0;
-    alVer(caja, (t) => {
+    alVer(caja, () => {
       const curso = caja.offsetHeight - innerHeight;
       const meta = limitar(-caja.getBoundingClientRect().top / (curso || 1));
       actual += (meta - actual) * .16; if (Math.abs(meta - actual) < .001) actual = meta;
-      const p = actual;
-      lienzo.style.opacity = tramo(p, 0, .16).toFixed(3);
-      if (!p) return;
-      const { ctx, W, H } = v.listo(), R = Math.hypot(W, H) / 2;
-      const acerca = suave(tramo(p, .10, .36)), dentro = suave(tramo(p, .28, .40)), giro = suave(tramo(p, .60, .80)), latte = suave(tramo(p, .78, .93));
-      // la cámara se acerca a la espuma
-      if (dentro < 1 && origen.width) {
-        const z = 1 + acerca * acerca * 5;
-        ctx.save(); ctx.translate(W / 2, H * .46); ctx.scale(z, z); ctx.drawImage(origen, -W / 2, -H * .46, W, H); ctx.restore();
-        ctx.fillStyle = `rgba(250,240,220,${suave(tramo(p, .24, .34))})`; ctx.fillRect(0, 0, W, H);
-      }
-      if (dentro > 0) {
-        ctx.globalAlpha = dentro;
-        const g = ctx.createLinearGradient(0, 0, 0, H);
-        g.addColorStop(0, "#E9CFA4"); g.addColorStop(.35, "#9A5A2A"); g.addColorStop(1, "#3A1C0C");
-        ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-        // remolinos de café
-        for (let i = 0; i < 9; i++) {
-          ctx.strokeStyle = i % 2 ? "rgba(240,214,170,.4)" : "rgba(60,28,10,.55)"; ctx.lineWidth = 10 + azar(i) * 34; ctx.lineCap = "round";
-          const r = R * (.14 + i * .11), a0 = t * (.5 + azar(i)) + i * 1.7 + p * 9;
-          ctx.beginPath(); ctx.arc(W / 2, H / 2, r, a0, a0 + 1.6 + azar(i + 4) * 1.6); ctx.stroke();
-        }
-        // hielos que suben mientras la cámara cae
-        for (let i = 0; i < (chico ? 7 : 14); i++) {
-          const l = 40 + azar(i + 1) * 90, x = azar(i + 9) * W, y = ((azar(i + 5) * 1.4 - p * (2.2 + azar(i))) % 1.4 + 1.4) % 1.4 * H - .2 * H;
-          ctx.save(); ctx.translate(x, y); ctx.rotate(t * .4 * (azar(i) - .5) + i);
-          ctx.fillStyle = "rgba(255,248,232,.22)"; ctx.strokeStyle = "rgba(255,255,255,.55)"; ctx.lineWidth = 3;
-          ctx.beginPath(); ctx.roundRect(-l / 2, -l / 2, l, l, l * .22); ctx.fill(); ctx.stroke(); ctx.restore();
-        }
-        ctx.globalAlpha = 1;
-      }
-      // el remolino se cierra y se vuelve el latte de la siguiente sección
-      if (giro > 0) {
-        ctx.fillStyle = CREMA; ctx.beginPath(); ctx.rect(0, 0, W, H);
-        const radio = mezcla(R * 1.1, Math.min(W, H) * .17, giro);
-        ctx.moveTo(W / 2 + radio, H / 2); ctx.arc(W / 2, H / 2, radio, Math.PI * 2, 0, true); ctx.fill();
-        ctx.strokeStyle = "rgba(251,243,226,.9)"; ctx.lineCap = "round"; ctx.lineWidth = radio * .08;
-        ctx.beginPath();
-        for (let i = 0; i <= 90; i++) { const a = i / 90 * 12 + t * 2, r = radio * .85 * i / 90; ctx.lineTo(W / 2 + Math.cos(a) * r, H / 2 + Math.sin(a) * r); }
-        ctx.globalAlpha = giro; ctx.stroke(); ctx.globalAlpha = 1;
-      }
-      if (latte > 0 && lista(taza)) {
-        ctx.globalAlpha = latte; ctx.fillStyle = CREMA; ctx.fillRect(0, 0, W, H);
-        // la taza de la foto (centro 935,375 de 1376×768) queda al centro de la pantalla
-        const e = Math.min(W / 620, H / 560) * mezcla(.6, 1, latte);
-        ctx.globalCompositeOperation = "multiply";
-        ctx.drawImage(taza, W / 2 - 900 * e, H / 2 - 390 * e, 1376 * e, 768 * e);
-        ctx.globalCompositeOperation = "source-over"; ctx.globalAlpha = 1;
+      const p = actual, cuadro = video(tramo(p, .10, .90));
+      lienzo.style.opacity = cuadro ? tramo(p, 0, .14).toFixed(3) : "0";
+      if (!p || !cuadro) return;
+      const { ctx, W, H } = v.listo();
+      const e = Math.max(W / cuadro.naturalWidth, H / cuadro.naturalHeight), w = cuadro.naturalWidth * e, h = cuadro.naturalHeight * e;
+      const pintar = () => ctx.drawImage(cuadro, (W - w) / 2, (H - h) / 2, w, h);
+      pintar();
+      if (vertical) { // en celular: primero se funde a crema y luego entra la taza completa
+        const fondo = suave(tramo(p, .70, .80)), entra = suave(tramo(p, .80, .90));
+        if (fondo > 0) { ctx.globalAlpha = fondo; ctx.fillStyle = CREMA; ctx.fillRect(0, 0, W, H); }
+        if (entra > 0 && lista(taza)) { const k = Math.min(W / 620, H / 560); ctx.globalAlpha = entra; ctx.globalCompositeOperation = "multiply"; ctx.drawImage(taza, W / 2 - 900 * k, H / 2 - 390 * k, 1376 * k, 768 * k); }
+      } else {
+        const crema = suave(tramo(p, .82, .92)); // el fondo blanco final se vuelve el crema del sitio
+        if (crema > 0) { ctx.globalAlpha = crema; ctx.fillStyle = CREMA; ctx.fillRect(0, 0, W, H); ctx.globalCompositeOperation = "multiply"; pintar(); }
       }
     });
   });
 
-  /* ═══ 3 · Fotos que se arman con el scroll: taza y tamper ═════════════════ */
-  const arte = (selector, clave, preparar) => bloque(clave, () => {
+  /* ═══ 3 · Fotos que se mueven con el scroll: taza y tamper ════════════════ */
+  const arte = (selector, clave) => bloque(clave, () => {
     if (quieto) return;
     const original = $(selector); if (!original) return;
-    fetch(`assets/img/anim/${clave}.json`).then((r) => (r.ok ? r.json() : Promise.reject(r.status))).then((meta) => {
-      const fotos = { original: imagen(original.getAttribute("src")), base: imagen(`assets/img/anim/${clave}-base.webp`) };
-      meta.forEach(([n]) => (fotos[n] = imagen(`assets/img/anim/${n}.webp`)));
-      return Promise.all(Object.values(fotos).map((i) => i.decode())).then(() => {
-        const lienzo = document.createElement("canvas");
-        lienzo.width = 1376; lienzo.height = 768; lienzo.className = original.className; lienzo.setAttribute("aria-hidden", "true");
-        const ctx = lienzo.getContext("2d"), pintar = preparar(ctx, fotos, meta);
-        original.after(lienzo); original.style.display = "none";
-        let actual = 0;
-        alVer(original.parentElement, (t) => {
-          const r = lienzo.getBoundingClientRect();
-          const meta = limitar((innerHeight - r.top) / (innerHeight * .9));
-          actual += (meta - actual) * .1; if (Math.abs(meta - actual) < .002) actual = meta;
-          lienzo.style.transform = original.style.transform;
-          ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.fillStyle = "#fff"; ctx.fillRect(0, 0, 1376, 768);
-          pintar(actual, t);
-        });
+    const foto = imagen(original.getAttribute("src"));
+    const lienzo = document.createElement("canvas");
+    lienzo.width = 1376; lienzo.height = 768; lienzo.className = original.className; lienzo.setAttribute("aria-hidden", "true");
+    const ctx = lienzo.getContext("2d"); if (!ctx) return;
+    foto.decode().then(() => {
+      ctx.drawImage(foto, 0, 0, 1376, 768);
+      original.after(lienzo); original.style.display = "none";
+      const video = secuencia(original.parentElement, clave);
+      let actual = 0;
+      alVer(original.parentElement, () => {
+        const r = lienzo.getBoundingClientRect();
+        const meta = limitar((innerHeight - r.top) / (innerHeight * .9));
+        actual += (meta - actual) * .1; if (Math.abs(meta - actual) < .002) actual = meta;
+        lienzo.style.transform = original.style.transform;
+        ctx.drawImage((actual < 1 && video(actual)) || foto, 0, 0, 1376, 768); // al terminar, la foto de siempre
       });
     }).catch((e) => console.warn("Animación desactivada (" + clave + "):", e));
   });
-
-  arte("#intro .arte", "sobre", (ctx, fotos, meta) => (p) => {
-    if (p >= 1) return ctx.drawImage(fotos.original, 0, 0);
-    const k = suave(p), falta = 1 - k, cx = 935, cy = 390;
-    ctx.save(); ctx.translate(cx, cy); ctx.rotate(-.13 * falta); ctx.drawImage(fotos.base, -cx, -cy); ctx.restore();
-    ctx.globalCompositeOperation = "multiply";
-    meta.forEach(([n, x, y, w, h], i) => {
-      const mx = x + w / 2 - cx, my = y + h / 2 - cy, ang = falta * (n.startsWith("grano") ? 2.2 + azar(i) : 1.9), lejos = 1 + falta * (n.startsWith("grano") ? .25 : .12);
-      const px = cx + (mx * Math.cos(ang) - my * Math.sin(ang)) * lejos, py = cy + (mx * Math.sin(ang) + my * Math.cos(ang)) * lejos * .8 - Math.sin(Math.PI * k) * (60 + azar(i) * 60);
-      ctx.save(); ctx.translate(px, py); ctx.rotate(falta * (azar(i + 2) - .5) * 6); ctx.drawImage(fotos[n], -w / 2, -h / 2); ctx.restore();
-    });
-    ctx.globalCompositeOperation = "source-over";
-  });
-
-  arte("#nosotros .arte", "filosofia", (ctx, fotos, meta) => {
-    let golpe = -9, antes = 0;
-    return (p, t) => {
-      if (antes < .97 && p >= .97) golpe = t;
-      antes = p;
-      const k = limitar((t - golpe) / .9);
-      if (p >= .97) ctx.drawImage(fotos.original, 0, 0);
-      else {
-        ctx.drawImage(fotos.base, 0, 0);
-        const [n, x, y] = meta[0];
-        ctx.drawImage(fotos[n], x, y - (1 - suave(p)) * 115);
-      }
-      if (k < 1) { // saltan algunos granos
-        for (let i = 0; i < 9; i++) {
-          const x = 585 + (i - 4) * (20 + azar(i) * 30) * k, y = 500 - Math.sin(Math.PI * k) * (70 + azar(i + 3) * 120) + k * 40;
-          ctx.save(); ctx.translate(x, y); ctx.rotate(k * 7 + i); ctx.globalAlpha = 1 - tramo(k, .7, 1);
-          ctx.fillStyle = "#4A2A16"; ctx.beginPath(); ctx.ellipse(0, 0, 15, 11, 0, 0, 7); ctx.fill();
-          ctx.strokeStyle = "#1F0E06"; ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(-12, 0); ctx.quadraticCurveTo(0, 5, 12, 0); ctx.stroke(); ctx.restore();
-        }
-      }
-    };
-  });
+  arte("#intro .arte", "sobre");
+  arte("#nosotros .arte", "filosofia");
 
   /* Nosotros: los valores caen y se acomodan donde están hoy */
   bloque("valores", () => {
@@ -382,20 +197,6 @@
   bloque("menu", () => {
     const panel = $("#menu-painel"), seccion = $("#menu");
     if (quieto || !panel || !document.body.animate) return;
-    const DIB = {
-      naranja: '<circle cx="20" cy="20" r="18" fill="#F59A14"/><circle cx="20" cy="20" r="14" fill="#FFD27A"/><path d="M20 6v28M6 20h28M10 10l20 20M30 10L10 30" stroke="#F59A14" stroke-width="2.5"/>',
-      canela: '<rect x="3" y="15" width="34" height="10" rx="3" fill="#9A5326"/><path d="M6 18h28M6 22h26" stroke="#6E3413" stroke-width="1.5"/>',
-      grano: '<ellipse cx="20" cy="20" rx="11" ry="15" fill="#4A2A16"/><path d="M20 6c-7 8 7 20 0 28" fill="none" stroke="#1F0E06" stroke-width="2.5"/>',
-      vainilla: '<path d="M6 34C14 24 24 14 35 5" fill="none" stroke="#2E1B12" stroke-width="5" stroke-linecap="round"/>',
-      hoja: '<path d="M6 34C6 14 20 6 36 4c0 20-10 30-30 30Z" fill="#5E9A35"/><path d="M8 32L28 12" stroke="#3C6B1F" stroke-width="2" fill="none"/>',
-      fruta: '<g fill="#C8243E"><circle cx="20" cy="12" r="7"/><circle cx="13" cy="20" r="7"/><circle cx="27" cy="20" r="7"/><circle cx="17" cy="29" r="7"/><circle cx="25" cy="28" r="7"/></g>',
-      pistache: '<ellipse cx="20" cy="20" rx="10" ry="16" fill="#C9B47A" transform="rotate(30 20 20)"/><ellipse cx="20" cy="20" rx="6" ry="12" fill="#8FAE4A" transform="rotate(30 20 20)"/>',
-      choco: '<rect x="7" y="7" width="26" height="26" rx="4" fill="#5A2E18"/><path d="M20 8v24M8 20h24" stroke="#3A1B0C" stroke-width="2"/>',
-      sal: '<path d="M20 5l13 13-13 16L7 19Z" fill="#fff" stroke="#B9A58B" stroke-width="2"/>',
-      caramelo: '<path d="M20 4C30 18 33 23 33 27a13 11 0 0 1-26 0c0-4 3-9 13-23Z" fill="#C97A1E"/>',
-      anis: '<g fill="#7A3A17"><path id="p" d="M20 20L16 9l4-7 4 7Z"/><use href="#p" transform="rotate(60 20 20)"/><use href="#p" transform="rotate(120 20 20)"/><use href="#p" transform="rotate(180 20 20)"/><use href="#p" transform="rotate(240 20 20)"/><use href="#p" transform="rotate(300 20 20)"/></g>',
-      maple: '<path d="M20 3l4 9 8-4-3 11 8 1-10 8 2 6-9-2-9 2 2-6L3 20l8-1-3-11 8 4Z" fill="#B4531C"/>',
-    };
     const INGREDIENTES = {
       "matiz-latte": ["grano", "vainilla", "canela"], "orange-cloud": ["naranja", "grano", "naranja"], "maple-cinnamon": ["maple", "canela", "maple"],
       "pistachio-cream": ["pistache", "pistache", "grano"], "cocoa-mist": ["choco", "grano", "choco"], "berry-matcha": ["fruta", "hoja", "fruta"],
@@ -408,7 +209,7 @@
       const n = 6, fin = [];
       for (let i = 0; i < n; i++) {
         const s = document.createElement("span"); s.className = "ingrediente";
-        s.innerHTML = `<svg viewBox="0 0 40 40">${DIB[INGREDIENTES[id][i % 3]]}</svg>`;
+        s.appendChild(imagen(`assets/anim/ing/${INGREDIENTES[id][i % 3]}.webp`));
         foto.prepend(s);
         const ang = -Math.PI * (.08 + .84 * i / (n - 1)), r = foto.clientWidth * (.34 + azar(i) * .08);
         const x = Math.cos(ang) * r, y = Math.sin(ang) * r * .9, g = (azar(i + 4) - .5) * 160;
