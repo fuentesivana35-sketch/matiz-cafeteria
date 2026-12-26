@@ -414,6 +414,24 @@ body.bloqueado { overflow: hidden; }
   .carrito { width: 100%; border-left: 0; }
 }
 
+/*  ── Correcciones ───────────────────────────────────────────────────────  */
+/* el arte se funde con multiply: la sección necesita su propio fondo crema */
+#intro, #nosotros { background: var(--fundo); }
+/* la última tarjeta de la portada se aparta de la espuma */
+@media (min-width: 861px) {
+  .momento--centro { left: auto; right: var(--gutter); bottom: 5vh; width: clamp(290px, 23vw, 340px);transform: translateY(26px) rotate(1deg); }
+  .momento--centro.ativo { transform: none; }
+}
+@media (max-width: 860px) {
+  .momento--centro, .momento--centro.ativo { left: var(--gutter); right: 80px; bottom: 2vh; width: auto; }
+  .momento--centro { transform: translateY(26px); }
+  .momento--centro.ativo { transform: none; }
+  .momento--centro .painel { padding: 14px 12px; }
+  .momento--centro .destaque { font-size: 17px; margin-bottom: .6em; }
+  .momento--centro .botones { gap: 9px; }
+  .momento--centro .botao { font-size: 11.5px; letter-spacing: .05em; padding: 10px 14px; min-height: 44px; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .splash { display: none; }
