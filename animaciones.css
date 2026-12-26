@@ -1,0 +1,64 @@
+/*  ── Animaciones añadidas. Si este archivo o animaciones.js fallan, la página queda como antes. ── */
+
+/* "Algo diferente": cada bebida se sirve a pantalla completa antes de las tarjetas */
+.vertido { justify-self: stretch; margin-inline: calc(-1 * var(--gutter)); height: 250vh; position: relative; }
+.vertido + .vertido { margin-top: -36px; }
+.vertido-palco { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.vertido canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+.vertido-nombre { position: absolute; left: 0; right: 0; bottom: 4vh; margin: 0; text-align: center; font: 800 clamp(26px, 4vw, 54px)/1 var(--fonte-titulo); text-transform: uppercase; letter-spacing: -.02em; color: var(--espresso); opacity: 0; }
+
+/* Portada: travesía por la espuma */
+html.con-travesia .cine { height: 480vh; }
+.travesia { position: relative; z-index: 5; height: 340vh; margin-top: -130vh; pointer-events: none; }
+.travesia-palco { position: sticky; top: 0; height: 100vh; height: 100svh; overflow: hidden; }
+.travesia canvas { width: 100%; height: 100%; display: block; opacity: 0; }
+
+/* El menú */
+.carta-foto img { position: relative; z-index: 1; }
+.ingrediente { position: absolute; left: 50%; top: 56%; width: 15%; margin: -7.5% 0 0 -7.5%; pointer-events: none; z-index: 0; opacity: 0; }
+.ingrediente svg { display: block; width: 100%; height: auto; }
+.ola-menu { position: absolute; left: 0; right: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+.ola-menu svg { display: block; width: 100%; height: 100%; fill: var(--terracota); opacity: .82; }
+html.con-salpicon .vuelo { visibility: hidden; }
+.miniatura { position: fixed; left: 0; top: 0; z-index: 400; width: 66px; height: 66px; margin: -33px 0 0 -33px; border-radius: 50%; border: 2.5px solid var(--espresso); background: var(--crema); overflow: hidden; display: grid; place-items: center; color: var(--ladrillo); pointer-events: none; }
+.miniatura img { width: 100%; height: 100%; object-fit: cover; mix-blend-mode: multiply; }
+.miniatura svg { width: 40px; height: 40px; }
+.gota { position: fixed; left: 0; top: 0; z-index: 400; width: 10px; height: 10px; margin: -5px 0 0 -5px; border-radius: 50%; background: var(--terracota); pointer-events: none; }
+
+/* La cafetería: cruzar el arco */
+.galeria.cruza .escena img { transform: scale(1.7); transition: opacity .9s var(--ease), transform .9s var(--ease); }
+.galeria.cruza .escena img.activa { transform: none; z-index: 1; animation: cruzar .9s var(--ease); }
+@keyframes cruzar { from { clip-path: inset(46% 34% 0 34% round 999px 999px 0 0); transform: scale(1.25); opacity: 1; } to { clip-path: inset(0 0 0 0 round 0); transform: none; } }
+
+/* Contacto: último sorbo */
+.sorbo { position: absolute; inset: 0; z-index: 4; overflow: hidden; pointer-events: none; }
+.sorbo[hidden] { display: none; }
+.sorbo-cafe { position: absolute; inset: 0; background: #5a3320; }
+.sorbo-cafe svg { position: absolute; left: 0; right: 0; bottom: calc(100% - 1px); width: 100%; height: 34px; fill: #b98a5e; }
+
+/* Encuentra tu matiz */
+.secao--matiz { grid-template-columns: minmax(0, 1fr); align-content: start; justify-items: center; gap: 28px; background: var(--fundo-2); border-bottom: var(--borda) solid var(--espresso); padding-block: 12vh; }
+.matiz-zona { width: 100%; max-width: var(--largura); display: grid; grid-template-columns: 1fr 1fr; gap: 28px; align-items: stretch; }
+.matiz-botones { display: flex; flex-wrap: wrap; gap: 12px; margin-bottom: 26px; }
+.matiz-botones .botao { margin: 0; }
+.matiz-botones .botao[aria-pressed="true"] { background: var(--ladrillo); color: var(--crema); }
+.matiz-mesa { display: grid; justify-items: center; align-content: center; gap: 12px; text-align: center; }
+.matiz-vaso { width: min(240px, 70%); height: 300px; }
+.matiz-vaso.listo { cursor: grab; touch-action: none; }
+.matiz-pista { margin: 0; }
+.matiz-salida { width: min(420px, 100%); scroll-margin: 90px; }
+.matiz-salida:empty { display: none; }
+.matiz-resultado, .matiz-resultado:nth-child(n) { transform: none; grid-column: auto; }
+.matiz-resultado img { max-height: 320px; }
+.matiz-remolino { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 120; pointer-events: none; }
+
+@media (max-width: 860px) { .matiz-zona { grid-template-columns: minmax(0, 1fr); } }
+@media (max-width: 760px) {
+  .vertido { height: 170vh; }
+  .vertido-nombre { bottom: 13vh; padding: 0 76px; font-size: 24px; }
+  html.con-travesia .cine { height: 450vh; }
+  .travesia { height: 270vh; }
+  .matiz-vaso { height: 230px; }
+  .secao--matiz h2 { font-size: 27px; }
+}
+@media (prefers-reduced-motion: reduce) { .vertido, .travesia, .sorbo { display: none; } }
